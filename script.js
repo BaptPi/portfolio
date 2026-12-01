@@ -4,6 +4,7 @@
    2 · Terminal interactif (intro animée + commandes)
    3 · Copier l'email + toast
    4 · Effet 3D tilt sur les cards
+   5 · Projets ↔ compétences (filtre)
 ══════════════════════════════════════════════════ */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -113,12 +114,23 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     OUT.projets = [
-      '<span class="t-prompt">SAE 1.01</span>  Application Python — algo, conception, implémentation',
-      '<span class="t-prompt">SAE 1.04</span>  Base de données — MCD/MLD, SQL, PostgreSQL',
-      '<span class="t-prompt">SAE 1.06</span>  Économie &amp; RSE — étude du cas BYD',
-      '<span class="t-prompt">SAE 2.01</span>  Application Java + IHM — maths &amp; gestion de projet',
-      '<span class="t-prompt">SAE 2.03</span>  Services réseau — Apache2, hébergement web, Linux',
-      '<span class="t-prompt">SAE 2.04</span>  Exploitation de données — SQL avancé, Power BI',
+      '<span class="t-prompt">SAE 1.01</span>  Application Python          → <span class="t-accent">C1 · C2</span>',
+      '<span class="t-prompt">SAE 1.04</span>  Base de données             → <span class="t-accent">C4</span>',
+      '<span class="t-prompt">SAE 1.06</span>  Économie &amp; RSE (cas BYD)    → <span class="t-accent">C6</span>',
+      '<span class="t-prompt">SAE 2.01</span>  Application Java + IHM      → <span class="t-accent">C1 · C2 · C5</span>',
+      '<span class="t-prompt">SAE 2.03</span>  Services réseau (Apache2)   → <span class="t-accent">C3</span>',
+      '<span class="t-prompt">SAE 2.04</span>  Exploitation de données     → <span class="t-accent">C4</span>',
+      '<span class="t-out">tape <span class="t-prompt">competences</span> pour le détail des C1 → C6</span>',
+    ];
+
+    OUT.competences = [
+      '<span class="t-cmd">Les 6 compétences du BUT Informatique</span>',
+      '<span class="t-prompt">C1</span>  Réaliser un développement d\'application   <span class="t-out">← SAE 1.01, 2.01</span>',
+      '<span class="t-prompt">C2</span>  Optimiser des applications informatiques  <span class="t-out">← SAE 1.01, 2.01</span>',
+      '<span class="t-prompt">C3</span>  Administrer des systèmes communicants      <span class="t-out">← SAE 2.03</span>',
+      '<span class="t-prompt">C4</span>  Gérer des données de l\'information        <span class="t-out">← SAE 1.04, 2.04</span>',
+      '<span class="t-prompt">C5</span>  Conduire un projet                         <span class="t-out">← SAE 2.01</span>',
+      '<span class="t-prompt">C6</span>  Travailler dans une équipe informatique    <span class="t-out">← SAE 1.06</span>',
     ];
 
     OUT.contact = [
@@ -133,7 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
       '  <span class="t-prompt">carsat</span>      mon alternance en détail',
       '  <span class="t-prompt">parcours</span>    mon chemin jusqu\'ici',
       '  <span class="t-prompt">stack</span>       ce que je sais faire',
-      '  <span class="t-prompt">projets</span>     mes SAE de BUT 1',
+      '  <span class="t-prompt">projets</span>     mes SAE de BUT 1 et leurs compétences',
+      '  <span class="t-prompt">competences</span> les 6 compétences du BUT, projet par projet',
       '  <span class="t-prompt">contact</span>     me joindre',
       '  <span class="t-prompt">neofetch</span>    la carte d\'identité, façon Linux',
       '  <span class="t-prompt">theme</span>       basculer clair / sombre',
@@ -193,6 +206,9 @@ document.addEventListener('DOMContentLoaded', () => {
         case 'parcours': OUT.parcours.forEach(l => line(l)); break;
         case 'stack':    OUT.stack.forEach(l => line(l));    break;
         case 'projets':  OUT.projets.forEach(l => line(l));  break;
+        case 'competences':
+        case 'compétences':
+        case 'skills':   OUT.competences.forEach(l => line(l)); break;
         case 'contact':  OUT.contact.forEach(l => line(l));  break;
         case 'neofetch': neofetch(); break;
 
@@ -385,6 +401,78 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         showToast('⚠️ Copiez : ' + EMAIL);
       }
+    });
+  }
+
+  /* ══════════════════════════════════════════
+     5 · PROJETS ↔ COMPÉTENCES
+     Un clic sur une compétence met en avant
+     les projets qui la mobilisent.
+  ══════════════════════════════════════════ */
+  const COMPETENCES = {
+    C1: { nom: 'Réaliser un développement d\'application',
+          desc: 'concevoir, coder, tester et intégrer une solution informatique pour un client.' },
+    C2: { nom: 'Optimiser des applications informatiques',
+          desc: 'choisir les bons algorithmes et structures de données, s\'appuyer sur les mathématiques.' },
+    C3: { nom: 'Administrer des systèmes informatiques communicants complexes',
+          desc: 'installer, configurer et sécuriser postes, serveurs, services et réseaux.' },
+    C4: { nom: 'Gérer des données de l\'information',
+          desc: 'concevoir, administrer et exploiter des bases de données pour en tirer de l\'information.' },
+    C5: { nom: 'Conduire un projet',
+          desc: 'analyser le besoin, planifier, suivre et livrer un projet informatique.' },
+    C6: { nom: 'Travailler dans une équipe informatique',
+          desc: 'collaborer, communiquer et situer son action dans son environnement économique et écologique.' },
+  };
+
+  const compFilter = document.querySelector('.comp-filter');
+  const projGrid   = document.getElementById('projectsGrid');
+  const compDetail = document.getElementById('compDetail');
+
+  if (compFilter && projGrid) {
+    const chips = compFilter.querySelectorAll('.comp-chip');
+    const cards = projGrid.querySelectorAll('.proj-card');
+
+    function applyFilter(code) {
+      chips.forEach(chip => {
+        const active = chip.dataset.filter === code;
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      });
+
+      const filtered = code !== 'all';
+      projGrid.classList.toggle('is-filtered', filtered);
+
+      let count = 0;
+      cards.forEach(card => {
+        const match = !filtered || card.dataset.comp.split(/\s+/).includes(code);
+        card.classList.toggle('is-match', filtered && match);
+        card.classList.toggle('is-dim', !match);
+        card.style.setProperty('--match', filtered ? `var(--${colorOf(code)})` : '');
+        if (match) count++;
+      });
+
+      if (compDetail) {
+        if (filtered) {
+          const c = COMPETENCES[code];
+          compDetail.innerHTML =
+            `<strong>${code} · ${c.nom}</strong> — ${c.desc} ` +
+            `<span class="proj-comps-inline">(${count} projet${count > 1 ? 's' : ''})</span>`;
+        } else {
+          compDetail.textContent = '';
+        }
+      }
+    }
+
+    function colorOf(code) {
+      return { C1: 'green', C2: 'purple', C3: 'cyan', C4: 'amber', C5: 'pink', C6: 'blue' }[code];
+    }
+
+    chips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const code = chip.dataset.filter;
+        // Re-cliquer sur la compétence active ramène à « Toutes »
+        applyFilter(chip.classList.contains('is-active') && code !== 'all' ? 'all' : code);
+      });
     });
   }
 
